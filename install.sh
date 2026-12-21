@@ -661,6 +661,23 @@ install_bootstrap_tools() {
   install_gentle_shell
 }
 
+# Homebrew 7 se niega a cargar formulas de taps no oficiales sin confianza
+# explicita (gga fallaba asi en el runner limpio). Los taps declarados en el
+# Brewfile ya son una decision versionada, asi que se confian antes del bundle.
+# Un brew sin el subcomando trust no tiene ese bloqueo y se deja tal cual.
+trust_brewfile_taps() {
+  brew trust --help >/dev/null 2>&1 || return 0
+
+  local tap
+  while IFS= read -r tap; do
+    [ -n "$tap" ] || continue
+    brew trust --tap "$tap" || {
+      printf '  ERROR  no se pudo confiar el tap %s\n' "$tap" >&2
+      return 1
+    }
+  done < <(sed -n 's/^tap "\([^"]*\)".*/\1/p' "$DOTFILES/Brewfile")
+}
+
 # El Brewfile provee las CLI que el resto del bootstrap asume (jq para el
 # registro MCP, ripgrep/fd/fzf para los hooks, etc.). Corre justo despues de
 # garantizar Homebrew y antes de cualquier paso que requiera esas herramientas.
@@ -683,6 +700,8 @@ install_brewfile_dependencies() {
     return 1
   fi
   require_command brew 'dependencias Brewfile' || return 1
+
+  trust_brewfile_taps
 
   brew bundle --file="$DOTFILES/Brewfile"
 
