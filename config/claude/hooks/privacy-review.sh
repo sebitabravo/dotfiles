@@ -31,7 +31,7 @@ fi
 # Salida barata antes de levantar python3: si el comando ni siquiera menciona
 # "gh", no puede ser una publicacion de GitHub. Sin esto, cada comando Bash
 # disparaba un interprete python entero solo para terminar imprimiendo NONE.
-if ! printf '%s' "$cmd_str" | grep -qE '\bgh\b'; then
+if ! grep -qE '\bgh\b' <<<"$cmd_str"; then
   exit 0
 fi
 
@@ -141,7 +141,7 @@ else
   # names first; anything it cannot classify is not treated as reviewed.
   normalized=${cmd_str//\'/}
   normalized=${normalized//\"/}
-  if echo "$normalized" | grep -qE '(^|[;&|[:space:]])gh([[:space:]]+--repo([=[:space:]])[^[:space:]]+)?[[:space:]]+((issue|pr)[[:space:]]+(create|comment|edit|review)\b|release[[:space:]]+create\b|gist[[:space:]]+create\b|api\b)'; then
+  if grep -qE '(^|[;&|[:space:]])gh([[:space:]]+--repo([=[:space:]])[^[:space:]]+)?[[:space:]]+((issue|pr)[[:space:]]+(create|comment|edit|review)\b|release[[:space:]]+create\b|gist[[:space:]]+create\b|api\b)' <<<"$normalized"; then
     classification="TARGET"
   else
     classification="NONE"
@@ -151,25 +151,25 @@ else
   # anything more complex is left for the normal visible-payload scan rather
   # than guessed as a file-safe command.
   if [ "$classification" = TARGET ] &&
-    echo "$normalized" | grep -qE '(^|[;&|[:space:]])gh([[:space:]]+--repo([=[:space:]])[^[:space:]]+)?[[:space:]]+((issue|pr)[[:space:]]+(create|comment|edit|review)\b|release[[:space:]]+create\b|gist[[:space:]]+create\b|api\b)[^;&|]*--body-file([=[:space:]]|$)'; then
+    grep -qE '(^|[;&|[:space:]])gh([[:space:]]+--repo([=[:space:]])[^[:space:]]+)?[[:space:]]+((issue|pr)[[:space:]]+(create|comment|edit|review)\b|release[[:space:]]+create\b|gist[[:space:]]+create\b|api\b)[^;&|]*--body-file([=[:space:]]|$)' <<<"$normalized"; then
     classification="OPAQUE body-file"
   elif [ "$classification" = TARGET ] &&
-    echo "$normalized" | grep -qE '(^|[;&|[:space:]])gh([[:space:]]+--repo([=[:space:]])[^[:space:]]+)?[[:space:]]+(issue|pr)[[:space:]]+(create|comment|edit|review)\b[^;&|]*(-F|--field)([=[:space:]]|$)'; then
+    grep -qE '(^|[;&|[:space:]])gh([[:space:]]+--repo([=[:space:]])[^[:space:]]+)?[[:space:]]+(issue|pr)[[:space:]]+(create|comment|edit|review)\b[^;&|]*(-F|--field)([=[:space:]]|$)' <<<"$normalized"; then
     classification="OPAQUE field"
   elif [ "$classification" = TARGET ] &&
-    echo "$normalized" | grep -qE '(^|[;&|[:space:]])gh([[:space:]]+--repo([=[:space:]])[^[:space:]]+)?[[:space:]]+release[[:space:]]+create\b[^;&|]*(-F|--field)([=[:space:]]|$)'; then
+    grep -qE '(^|[;&|[:space:]])gh([[:space:]]+--repo([=[:space:]])[^[:space:]]+)?[[:space:]]+release[[:space:]]+create\b[^;&|]*(-F|--field)([=[:space:]]|$)' <<<"$normalized"; then
     classification="OPAQUE field"
   elif [ "$classification" = TARGET ] &&
-    echo "$normalized" | grep -qE '(^|[;&|[:space:]])gh([[:space:]]+--repo([=[:space:]])[^[:space:]]+)?[[:space:]]+release[[:space:]]+create\b[^;&|]*--notes-file([=[:space:]]|$)'; then
+    grep -qE '(^|[;&|[:space:]])gh([[:space:]]+--repo([=[:space:]])[^[:space:]]+)?[[:space:]]+release[[:space:]]+create\b[^;&|]*--notes-file([=[:space:]]|$)' <<<"$normalized"; then
     classification="OPAQUE notes-file"
   elif [ "$classification" = TARGET ] &&
-    echo "$normalized" | grep -qE '(^|[;&|[:space:]])gh([[:space:]]+--repo([=[:space:]])[^[:space:]]+)?[[:space:]]+gist[[:space:]]+create\b'; then
+    grep -qE '(^|[;&|[:space:]])gh([[:space:]]+--repo([=[:space:]])[^[:space:]]+)?[[:space:]]+gist[[:space:]]+create\b' <<<"$normalized"; then
     classification="OPAQUE gist"
   elif [ "$classification" = TARGET ] &&
-    echo "$normalized" | grep -qE '(^|[;&|[:space:]])gh([[:space:]]+--repo([=[:space:]])[^[:space:]]+)?[[:space:]]+api\b[^;&|]*--input([=[:space:]]|$)'; then
+    grep -qE '(^|[;&|[:space:]])gh([[:space:]]+--repo([=[:space:]])[^[:space:]]+)?[[:space:]]+api\b[^;&|]*--input([=[:space:]]|$)' <<<"$normalized"; then
     classification="OPAQUE input"
   elif [ "$classification" = TARGET ] &&
-    echo "$normalized" | grep -qE '(^|[;&|[:space:]])gh([[:space:]]+--repo([=[:space:]])[^[:space:]]+)?[[:space:]]+api\b[^;&|]*(-F|--field)([=[:space:]])[^[:space:]=]+=@'; then
+    grep -qE '(^|[;&|[:space:]])gh([[:space:]]+--repo([=[:space:]])[^[:space:]]+)?[[:space:]]+api\b[^;&|]*(-F|--field)([=[:space:]])[^[:space:]=]+=@' <<<"$normalized"; then
     classification="OPAQUE field"
   fi
 fi
@@ -196,7 +196,7 @@ case "$classification" in
     exit 2
     ;;
   AMBIGUOUS)
-    if echo "$cmd_str" | grep -qE '(^|[;&|[:space:]])gh([[:space:]]|$)'; then
+    if grep -qE '(^|[;&|[:space:]])gh([[:space:]]|$)' <<<"$cmd_str"; then
       echo '[Privacy Review] BLOCKED — could not safely tokenize a GitHub CLI command before publication.' >&2
       exit 2
     fi

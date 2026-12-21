@@ -99,7 +99,7 @@ untrusted_out=$(run_trusted_test_once "$TRUST_ROOT" stop-session stop-invocation
 untrusted_rc=$?
 set -e
 [ "$untrusted_rc" -eq 126 ]
-printf '%s' "$untrusted_out" | grep -Fq 'No repository-declared test command was executed'
+grep -Fq 'No repository-declared test command was executed' <<<"$untrusted_out"
 [ ! -e "$TRUST_MARKER" ]
 printf '%s\n' "$TRUST_ROOT" >"$TRUST_FILE"
 run_trusted_test_once "$TRUST_ROOT" stop-session trusted-invocation 5 >/dev/null

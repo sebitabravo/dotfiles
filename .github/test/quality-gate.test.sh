@@ -59,8 +59,8 @@ chmod +x "$FAILING/test.sh"
 git -C "$FAILING" add -A
 out=$(run_hook "$FAILING" 2>&1) && rc=0 || rc=$?
 [ "$rc" -eq 2 ]
-printf '%s' "$out" | grep -Fq 'tests failed'
-printf '%s' "$out" | grep -Fq '1 test failed'
+grep -Fq 'tests failed' <<<"$out"
+grep -Fq '1 test failed' <<<"$out"
 
 printf '%s\n' '== declared test.sh runner that hangs: blocked within the configured bound, not left to the outer harness'
 HANGING="$TMP/hanging"
@@ -78,7 +78,7 @@ out=$(QG_TEST_TIMEOUT_SECONDS=1 run_hook "$HANGING" 2>&1) && rc=0 || rc=$?
 end=$(date +%s)
 elapsed=$((end - start))
 [ "$rc" -eq 2 ]
-printf '%s' "$out" | grep -Fq 'did not finish in 1s'
+grep -Fq 'did not finish in 1s' <<<"$out"
 [ "$elapsed" -lt 10 ]
 if [ -f "$HANG_MARKER" ]; then
   hang_pid=$(cat "$HANG_MARKER")
@@ -102,7 +102,7 @@ end=$(date +%s)
 elapsed=$((end - start))
 [ "$rc" -eq 0 ]
 [ "$elapsed" -lt 10 ]
-printf '%s' "$out" | grep -Fq 'WARNING'
+grep -Fq 'WARNING' <<<"$out"
 
 printf '%s\n' '== declared runner + coverage-extra that hangs: blocked, not silently NOT MEASURED'
 COV_HANGING="$TMP/coverage-hanging"
@@ -134,8 +134,8 @@ end=$(date +%s)
 elapsed=$((end - start))
 [ "$rc" -eq 2 ]
 [ "$elapsed" -lt 15 ]
-printf '%s' "$out" | grep -Fq 'coverage did not finish in 1s'
-if printf '%s' "$out" | grep -Fq 'NOT MEASURED'; then
+grep -Fq 'coverage did not finish in 1s' <<<"$out"
+if grep -Fq 'NOT MEASURED' <<<"$out"; then
   echo 'coverage timeout was incorrectly reported as NOT MEASURED' >&2
   exit 1
 fi
@@ -172,7 +172,7 @@ end=$(date +%s)
 elapsed=$((end - start))
 [ "$rc" -eq 2 ]
 [ "$elapsed" -lt 15 ]
-printf '%s' "$out" | grep -Eq '\[pkg-a\] (tests did not finish in [0-9]+s|the shared 2s quality-gate budget ran out)'
+grep -Eq '\[pkg-a\] (tests did not finish in [0-9]+s|the shared 2s quality-gate budget ran out)' <<<"$out"
 
 printf '%s\n' '== git -C after commit cannot redirect the quality gate to another repository'
 SCOPED="$TMP/scoped-commit"
@@ -189,8 +189,8 @@ touch "$SCRATCH/.claude-relaxed"
 git -C "$SCOPED" add -A
 out=$(run_hook_command "$SCOPED" "git commit -m wip && git -C '$SCRATCH' status" 2>&1) && rc=0 || rc=$?
 [ "$rc" -eq 2 ]
-printf '%s' "$out" | grep -Fq 'tests failed'
-if printf '%s' "$out" | grep -Fq 'WARNING (not blocking, .claude-relaxed)'; then
+grep -Fq 'tests failed' <<<"$out"
+if grep -Fq 'WARNING (not blocking, .claude-relaxed)' <<<"$out"; then
   echo 'quality gate incorrectly used the relaxed repository' >&2
   exit 1
 fi
@@ -210,7 +210,7 @@ chmod +x "$MULTI_REAL/test.sh"
 git -C "$MULTI_REAL" add -A
 out=$(run_hook_command "$MULTI_REAL" "git -C '$MULTI_RELAXED' commit --allow-empty -m scratch && git -C '$MULTI_REAL' commit -m real" 2>&1) && rc=0 || rc=$?
 [ "$rc" -eq 2 ]
-printf '%s' "$out" | grep -Fq 'contains 2 git commit segments'
+grep -Fq 'contains 2 git commit segments' <<<"$out"
 
 printf '%s\n' '== a backgrounded later git -C cannot redirect the commit gate'
 AMP_RELAXED="$TMP/amp-relaxed"
@@ -227,8 +227,8 @@ chmod +x "$AMP_REAL/test.sh"
 git -C "$AMP_REAL" add -A
 out=$(run_hook_command "$AMP_REAL" "git commit -m real & git -C '$AMP_RELAXED' status" 2>&1) && rc=0 || rc=$?
 [ "$rc" -eq 2 ]
-printf '%s' "$out" | grep -Fq 'tests failed'
-if printf '%s' "$out" | grep -Fq 'WARNING (not blocking, .claude-relaxed)'; then
+grep -Fq 'tests failed' <<<"$out"
+if grep -Fq 'WARNING (not blocking, .claude-relaxed)' <<<"$out"; then
   echo 'quality gate incorrectly used the relaxed repository for a backgrounded command' >&2
   exit 1
 fi
@@ -245,13 +245,13 @@ chmod +x "$QUOTED_VALUES/test.sh"
 git -C "$QUOTED_VALUES" add -A
 out=$(run_hook_command "$QUOTED_VALUES" "git -c user.name='A&B' commit -m real" 2>&1) && rc=0 || rc=$?
 [ "$rc" -eq 2 ]
-printf '%s' "$out" | grep -Fq 'tests failed'
+grep -Fq 'tests failed' <<<"$out"
 out=$(run_hook_command "$QUOTED_VALUES" "git -c user.name='A;B' commit -m real" 2>&1) && rc=0 || rc=$?
 [ "$rc" -eq 2 ]
-printf '%s' "$out" | grep -Fq 'tests failed'
+grep -Fq 'tests failed' <<<"$out"
 out=$(run_hook_command "$QUOTED_VALUES" 'git -c user.name=$(printf A && printf B) commit -m real' 2>&1) && rc=0 || rc=$?
 [ "$rc" -eq 2 ]
-printf '%s' "$out" | grep -Fq 'tests failed'
+grep -Fq 'tests failed' <<<"$out"
 
 printf '%s\n' '== nested git -C cannot redirect the outer commit target'
 NESTED_RELAXED="$TMP/nested-relaxed"
@@ -270,8 +270,8 @@ nested_command='git -c user.name=$(git -C '\''PLACEHOLDER'\'' rev-parse --is-ins
 nested_command=${nested_command/PLACEHOLDER/$NESTED_RELAXED}
 out=$(run_hook_command "$NESTED_REAL" "$nested_command" 2>&1) && rc=0 || rc=$?
 [ "$rc" -eq 2 ]
-printf '%s' "$out" | grep -Fq 'tests failed'
-if printf '%s' "$out" | grep -Fq 'WARNING (not blocking, .claude-relaxed)'; then
+grep -Fq 'tests failed' <<<"$out"
+if grep -Fq 'WARNING (not blocking, .claude-relaxed)' <<<"$out"; then
   echo 'quality gate incorrectly used the nested repository for the outer commit' >&2
   exit 1
 fi

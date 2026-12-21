@@ -119,8 +119,8 @@ resolve_command_prefix() {
   # Solo cuenta el wrapper que aparece ANTES de la primera comilla: un `env`
   # dentro de un string (`printf '#!/usr/bin/env bash'`) es texto, no un wrapper.
   local before_quote="${segment%%[\"\']*}"
-  if printf '%s' "$before_quote" | grep -qE '(^|[[:space:]])([^[:space:]]*/)?(env|time|xargs)([[:space:]]|$)' &&
-    printf '%s' "$segment" | grep -qE "[\"'][^\"']*[[:space:]][^\"']*[\"']"; then
+  if grep -qE '(^|[[:space:]])([^[:space:]]*/)?(env|time|xargs)([[:space:]]|$)' <<<"$before_quote" &&
+    grep -qE "[\"'][^\"']*[[:space:]][^\"']*[\"']" <<<"$segment"; then
     printf '%s' "$AMBIGUOUS_PREFIX_MARKER"
     return 0
   fi
@@ -281,14 +281,14 @@ check_raw_segment() {
   case "$binary" in
     cat | bat | head | tail | less | more | nl | od | xxd | strings | base64 | cp | mv | rsync | scp | open | source | . | rg | grep | ag | ack | awk | sed | sd)
       # Versioned templates are intentionally readable.
-      if printf '%s ' "$segment" | grep -qE "$IS_TEMPLATE"; then
+      if grep -qE "$IS_TEMPLATE" < <(printf '%s ' "$segment"); then
         return 0
       fi
-      if printf '%s ' "$segment" | grep -qE "[[:space:]][^[:space:]|;&]*${SECRET_NAME}([[:space:]]|[\"']|;|&|\\|)" ||
-        printf '%s ' "$segment" | grep -qE "${PROTECTED_HOME_PATH}|${PROTECTED_RELATIVE_PATH}"; then
+      if grep -qE "[[:space:]][^[:space:]|;&]*${SECRET_NAME}([[:space:]]|[\"']|;|&|\\|)" < <(printf '%s ' "$segment") ||
+        grep -qE "${PROTECTED_HOME_PATH}|${PROTECTED_RELATIVE_PATH}" < <(printf '%s ' "$segment"); then
         deny "Reading secrets through the shell is blocked, including quoted paths. Use a redacted fixture or an environment variable."
       fi
-      if [ "$binary" = awk ] && printf '%s' "$segment" | grep -qE 'system[[:space:]]*\('; then
+      if [ "$binary" = awk ] && grep -qE 'system[[:space:]]*\(' <<<"$segment"; then
         deny "awk system() execution is blocked. It can execute arbitrary commands from a quoted program."
       fi
       ;;
@@ -299,15 +299,15 @@ check_raw_segment() {
       # "su" tambien es una palabra comun en español ("; su persona"): dentro
       # de texto citado solo se trata como comando si va sola o con flags.
       if [ "$(printf '%s' "$normalized" | wc -w | tr -d ' ')" -le 2 ] ||
-        printf '%s' "$normalized" | grep -qE '[[:space:]]-'; then
+        grep -qE '[[:space:]]-' <<<"$normalized"; then
         deny "Dangerous command execution through a quoted or nested payload is blocked. Si 'su' es prosa en español, reformula para que la frase no empiece con 'su' despues de ; o &&, o escribe el archivo con la tool Write."
       fi
       ;;
     bash | sh | zsh | dash | fish | python | python3 | perl | ruby | node | nodejs)
-      if printf '%s' "$segment" | grep -qE '(os\.system|os\.popen|subprocess\.(run|call|Popen)|child_process\.)'; then
+      if grep -qE '(os\.system|os\.popen|subprocess\.(run|call|Popen)|child_process\.)' <<<"$segment"; then
         deny "Arbitrary command execution from a quoted interpreter payload is blocked."
       fi
-      if printf '%s' "$normalized" | grep -qE '(^|[[:space:]])(-c|--command)(=|[[:space:]])'; then
+      if grep -qE '(^|[[:space:]])(-c|--command)(=|[[:space:]])' <<<"$normalized"; then
         nested=$(printf '%s' "$normalized" | sed -E 's/^[^[:space:]]+[[:space:]]+(-c|--command)(=|[[:space:]])//')
         nested="${nested#\"}"
         nested="${nested%\"}"
@@ -356,15 +356,15 @@ ask() {
 # === UNIVERSAL — comando completo (patrones RCE y destruccion multi-linea) ===
 
 # Pipe a bash (RCE classico)
-if echo "$NO_QUOTES_FULL" | grep -qE 'curl.*\|.*(bash|sh|zsh)'; then
+if grep -qE 'curl.*\|.*(bash|sh|zsh)' <<<"$NO_QUOTES_FULL"; then
   deny "curl | bash blocked. Download the script, review it, and run it separately."
 fi
-if echo "$NO_QUOTES_FULL" | grep -qE 'wget.*-O\s*-\s*.*\|.*(bash|sh|zsh)'; then
+if grep -qE 'wget.*-O\s*-\s*.*\|.*(bash|sh|zsh)' <<<"$NO_QUOTES_FULL"; then
   deny "wget | bash blocked. Download the script, review it, and run it separately."
 fi
 
 # DROP TABLE via echo/printf pipe (patron multi-comando)
-if echo "$NO_QUOTES_FULL" | grep -qiE '(echo|printf|cat).*\bDROP\s+(TABLE|DATABASE|SCHEMA)\b.*\|'; then
+if grep -qiE '(echo|printf|cat).*\bDROP\s+(TABLE|DATABASE|SCHEMA)\b.*\|' <<<"$NO_QUOTES_FULL"; then
   deny "DROP TABLE via pipe blocked. Run it manually if it is intentional."
 fi
 
@@ -396,8 +396,8 @@ HOME_REGEX=${HOME_REGEX//\//\\/}
 PROTECTED_HOME_PATH="(~|\\\$HOME|\\\$\\{HOME\\}|${HOME_REGEX})/(\\.aws/credentials|\\.config/gh/hosts\\.yml|\\.netrc|\\.npmrc|\\.docker/config\\.json|\\.kube/config|\\.gnupg)(/|[[:space:]]|[\"';|&]|$)"
 PROTECTED_RELATIVE_PATH="((\\./|\\.\\./)*secrets/[^[:space:]\"';|&]+)"
 PROTECTED_READER="(^|[;&|])[[:space:]]*(cat|rg|head|tail|grep|awk)[[:space:]]+[^;&|]*"
-if printf '%s' "$COMMAND_VARS_RESOLVED" | grep -qE \
-  "${PROTECTED_READER}(${PROTECTED_HOME_PATH}|${PROTECTED_RELATIVE_PATH})"; then
+if grep -qE \
+  "${PROTECTED_READER}(${PROTECTED_HOME_PATH}|${PROTECTED_RELATIVE_PATH})" <<<"$COMMAND_VARS_RESOLVED"; then
   deny "Bash reading a protected credential path is blocked, including tilde, HOME, and relative secrets/** aliases. Use a redacted fixture or an explicitly named non-secret variable."
 fi
 # Plantillas versionadas: '.env.example' se commitea a proposito y no contiene
@@ -421,7 +421,7 @@ ENV_DUMP='(^|[|;&]|&&)[[:space:]]*(env|printenv)[[:space:]]*([|;&]|$)'
 ENV_DUMP_FLAGS='(^|[|;&])[[:space:]]*(export[[:space:]]+-p|declare[[:space:]]+-x|set)[[:space:]]*([|;&]|$)'
 SENSITIVE_VAR='\$\{?[A-Za-z_][A-Za-z0-9_]*(_KEY|_SECRET|_TOKEN|_PASSWORD|_PASSWD|_CREDENTIALS?|_APIKEY)\b'
 
-if echo "$HAYSTACK" | grep -qE "$ENV_DUMP" || echo "$HAYSTACK" | grep -qE "$ENV_DUMP_FLAGS"; then
+if grep -qE "$ENV_DUMP" <<<"$HAYSTACK" || grep -qE "$ENV_DUMP_FLAGS" <<<"$HAYSTACK"; then
   deny "Environment dump blocked. 'env'/'printenv'/'export -p' print ALL variables, including the tokens currently loaded. If you need a specific variable, name it; if you need to know whether it exists, use: [ -n \"\${VAR:-}\" ] && echo defined."
 fi
 
@@ -435,15 +435,15 @@ fi
 # de escribir bash y por lo tanto la mas probable — quedaba en `echo ` y no
 # matcheaba nada. La version sin comillas se bloqueaba y la peligrosa pasaba.
 PRINTERS='(echo|printf|print|cat|tee|head|tail|write|logger|say)'
-if echo "$COMMAND" | grep -qE "\b${PRINTERS}\b[^|;&]*${SENSITIVE_VAR}"; then
+if grep -qE "\b${PRINTERS}\b[^|;&]*${SENSITIVE_VAR}" <<<"$COMMAND"; then
   deny "Printing a secret-named variable is blocked (*_KEY, *_SECRET, *_TOKEN, *_PASSWORD, *_CREDENTIAL). It goes to stdout, to the transcript and to the logs. Pass it straight to the command that needs it — 'curl -H \"auth: \$TOKEN\"' is allowed — or only check whether it exists: [ -n \"\${VAR:-}\" ] && echo defined."
 fi
 
-if ! echo "$HAYSTACK" | grep -qE "$IS_TEMPLATE"; then
-  if echo "$HAYSTACK" | grep -qE "\b(cat|bat|head|tail|less|more|nl|od|xxd|strings|base64|cp|mv|rsync|scp|open|source|\.)\b[^|;&]*${SECRET_ARG}"; then
+if ! grep -qE "$IS_TEMPLATE" <<<"$HAYSTACK"; then
+  if grep -qE "\b(cat|bat|head|tail|less|more|nl|od|xxd|strings|base64|cp|mv|rsync|scp|open|source|\.)\b[^|;&]*${SECRET_ARG}" <<<"$HAYSTACK"; then
     deny "Reading secrets through the shell is blocked (.env, credentials.json, private keys, certs). The settings.json deny only covers the Read tool; this closes the same hole through Bash. If you need a variable, read it from the environment, not from the file."
   fi
-  if echo "$HAYSTACK" | grep -qE "\b(rg|grep|ag|ack|awk|sed|sd)\b[^|;&]*${SECRET_ARG}"; then
+  if grep -qE "\b(rg|grep|ag|ack|awk|sed|sd)\b[^|;&]*${SECRET_ARG}" <<<"$HAYSTACK"; then
     deny "Grep/sed over a secrets file is blocked. Use the variable name from the environment, not the file contents."
   fi
 fi
@@ -534,26 +534,26 @@ ORM_NO_HEREDOC=$(printf '%s' "$COMMAND" | awk '
 ORM_HAYSTACK=$(printf '%s' "$ORM_NO_HEREDOC" | sed -E "s/'[^']*'//g; s/\"[^\"]*\"//g")
 ORM_HAYSTACK=$(resolve_vars "$ORM_HAYSTACK")
 
-if echo "$ORM_HAYSTACK" | grep -qEi "$ORM_SCHEMA" || echo "$ORM_HAYSTACK" | grep -qEi "$ARTISAN_RAILS"; then
+if grep -qEi "$ORM_SCHEMA" <<<"$ORM_HAYSTACK" || grep -qEi "$ARTISAN_RAILS" <<<"$ORM_HAYSTACK"; then
   # Se usa ORM_HAYSTACK y NO se reasigna COMMAND: mas abajo el bloque de
   # clientes de DB busca DROP TABLE sobre el comando ORIGINAL, y pisarlo aca
   # dejaba esa regla mirando un texto ya recortado.
 
   # 1. Verbo destructivo sin vuelta atras.
-  if echo "$ORM_HAYSTACK" | grep -qEi "$ORM_DESTRUCTIVE" || echo "$ORM_HAYSTACK" | grep -qEi "$ARTISAN_RAILS"; then
+  if grep -qEi "$ORM_DESTRUCTIVE" <<<"$ORM_HAYSTACK" || grep -qEi "$ARTISAN_RAILS" <<<"$ORM_HAYSTACK"; then
     deny "Destructive schema operation blocked. These commands drop or empty tables even when the name does not say so. Before running it by hand: (1) confirm which database the connection points to, (2) verify a restorable backup exists, (3) declare the blast radius to the user. See rules/common/destructive-operations.md."
   fi
 
   # 2. Destino remoto explicito en cualquier operacion de esquema.
-  if echo "$ORM_HAYSTACK" | grep -qEi "$REMOTE_DSN"; then
-    if ! echo "$ORM_HAYSTACK" | grep -qEi "://[^[:space:]@]*(@)?${LOCAL_HOST}"; then
+  if grep -qEi "$REMOTE_DSN" <<<"$ORM_HAYSTACK"; then
+    if ! grep -qEi "://[^[:space:]@]*(@)?${LOCAL_HOST}" <<<"$ORM_HAYSTACK"; then
       deny "Schema operation targeting a REMOTE host. This is how a production database got wiped: the command looked harmless and the URL pointed at prod. Run the schema against local, or ask the user to run it themselves against that host."
     fi
   fi
 
   # 3. Destino en una variable sin resolver: no se puede saber a donde apunta.
   # Este es EXACTAMENTE el caso del incidente ($DATABASE_URL_UNPOOLED).
-  if echo "$ORM_HAYSTACK" | grep -qE '(--[a-z-]*(database-)?url[= ]|DATABASE_URL[A-Z_]*=)[^[:space:]]*\$'; then
+  if grep -qE '(--[a-z-]*(database-)?url[= ]|DATABASE_URL[A-Z_]*=)[^[:space:]]*\$' <<<"$ORM_HAYSTACK"; then
     deny "The target of this schema operation comes from an unresolved variable, so neither you nor the hook knows which database it points to. That is the exact case that wiped a production Supabase: --shadow-database-url received a variable pointing at prod, and the shadow database is reset by design. VERIFY first where it resolves to (without printing credentials) and say so before running anything."
   fi
 fi
@@ -561,12 +561,12 @@ fi
 # Destruccion de filesystem — sobre el comando COMPLETO: limitarlo a la primera
 # linea dejaba pasar 'echo ok' seguido de 'rm -rf /'.
 RM_RECURSIVE='\brm\s+(-[a-zA-Z]*\s+)*-?[a-zA-Z]*r[a-zA-Z]*f|\brm\s+(-[a-zA-Z]*\s+)*-?[a-zA-Z]*f[a-zA-Z]*r'
-if echo "$NO_QUOTES_FULL" | grep -qE "$RM_RECURSIVE"; then
+if grep -qE "$RM_RECURSIVE" <<<"$NO_QUOTES_FULL"; then
   # Solo el objetivo decide el nivel. Borrar la raiz o el home no se negocia;
   # borrar un build o un directorio temporal es trabajo normal.
   # shellcheck disable=SC2016
   # The regex intentionally matches literal $HOME text.
-  if echo "$NO_QUOTES_FULL" | grep -qE '\brm\s+(-[a-zA-Z]+\s+)+(/|/\*|~|~/|~/\*|\$HOME|\$HOME/|\$HOME/\*)(\s|$|;|&)'; then
+  if grep -qE '\brm\s+(-[a-zA-Z]+\s+)+(/|/\*|~|~/|~/\*|\$HOME|\$HOME/|\$HOME/\*)(\s|$|;|&)' <<<"$NO_QUOTES_FULL"; then
     deny "rm -rf over the root or the home directory is blocked. It is irreversible and there is no legitimate reason to run it from an agent session."
   fi
   ask "rm -rf is irreversible. Review the exact path before approving."
@@ -582,11 +582,11 @@ fi
 # el separador que exigen las alternativas de abajo ya no estaba disponible, asi
 # que `rm test_login.py` (el argumento pegado al comando) se escapaba entero.
 RM_TEST='\brm\b[^|;&]*((\.|_)(test|spec)\.|[[:space:]/]test_|[[:space:]/](tests?|specs?|__tests__|__snapshots__|features|e2e)/|(Test|Tests|Spec)\.(java|kt|cs|scala|php|swift)|\.(snap|ambr|feature)([[:space:]]|$))'
-if echo "$NO_QUOTES_FULL" | grep -qE "$RM_TEST"; then
+if grep -qE "$RM_TEST" <<<"$NO_QUOTES_FULL"; then
   ask "You are deleting test coverage. Hard Rule 8: a test is not removed to make the code pass. If the requirement genuinely changed, state which test, why, and what stays covered afterwards."
 fi
 
-if echo "$NO_QUOTES_FULL" | grep -qE '\bchmod\s+(-R\s+)?777\b'; then
+if grep -qE '\bchmod\s+(-R\s+)?777\b' <<<"$NO_QUOTES_FULL"; then
   ask "chmod 777 makes the file writable by anyone. Approve it only for a throwaway directory; otherwise use 644/755/700."
 fi
 
@@ -620,7 +620,7 @@ resolve_home_target() {
 
 check_git_init_target() {
   local segment="$1" init_target=""
-  echo "$segment" | grep -qE '(^|[[:space:]])init([[:space:]]|$)' || return 0
+  grep -qE '(^|[[:space:]])init([[:space:]]|$)' <<<"$segment" || return 0
   # `-C <dir> init` fija el directorio explicitamente y gana sobre cualquier
   # otra lectura.
   # pipefail + grep sin match aborta el script entero bajo set -e; `|| true`
@@ -659,34 +659,34 @@ check_segment() {
     su)
       # Ver check_raw_segment: "su" suelto o con flags es escalada; "su persona..." es prosa.
       if [ "$(printf '%s' "$segment" | wc -w | tr -d ' ')" -le 2 ] ||
-        printf '%s' "$segment" | grep -qE '[[:space:]]-'; then
+        grep -qE '[[:space:]]-' <<<"$segment"; then
         deny "Privilege escalation through sudo/doas/su is blocked. Run without elevated privileges. Si 'su' es prosa en español dentro de un heredoc o string, reformula la frase o escribe el archivo con la tool Write."
       fi
       ;;
     git)
       check_git_init_target "$segment"
       # --force($|[^-]) = --force al final o seguido de espacio (no --force-with-lease)
-      if echo "$segment" | grep -qE '\bpush\b.*--force($|[^-])'; then
+      if grep -qE '\bpush\b.*--force($|[^-])' <<<"$segment"; then
         deny "git push --force blocked. Use --force-with-lease if it is necessary."
       fi
-      if echo "$segment" | grep -qE '\bpush\b.*(\s-f\b|^-f\b)'; then
+      if grep -qE '\bpush\b.*(\s-f\b|^-f\b)' <<<"$segment"; then
         deny "git push -f blocked. Use --force-with-lease if it is necessary."
       fi
       # Un refspec con "+" delante es un force push sin la palabra force:
       # `git push origin +main` sobrescribe el remoto igual que --force. Sin
       # esta linea, la regla de arriba se esquiva escribiendo el mismo efecto
       # de otra forma, que es el modo de falla de validar un CLI por su texto.
-      if echo "$segment" | grep -qE '\bpush\b.*[[:space:]]\+[A-Za-z0-9_./-]+(:|$|[[:space:]])'; then
+      if grep -qE '\bpush\b.*[[:space:]]\+[A-Za-z0-9_./-]+(:|$|[[:space:]])' <<<"$segment"; then
         deny "git push with a '+' refspec is a force push. Use --force-with-lease if it is necessary."
       fi
-      if echo "$segment" | grep -qE '\breset\s+.*--hard(\s|$)'; then
+      if grep -qE '\breset\s+.*--hard(\s|$)' <<<"$segment"; then
         deny "git reset --hard blocked. Use git stash or git checkout -- <file> for selective discards."
       fi
       # Descartan trabajo no commiteado, pero son parte del dia a dia: decide el usuario.
-      if echo "$segment" | grep -qE '\bclean\b.*-[a-zA-Z]*[fdx]'; then
+      if grep -qE '\bclean\b.*-[a-zA-Z]*[fdx]' <<<"$segment"; then
         ask "git clean deletes untracked files irreversibly. Review 'git clean -n' before approving."
       fi
-      if echo "$segment" | grep -qE '\bcheckout\b.*(\s-f\b|--force\b)'; then
+      if grep -qE '\bcheckout\b.*(\s-f\b|--force\b)' <<<"$segment"; then
         ask "git checkout -f discards local changes with no backup. Approve it only if you know nothing is lost."
       fi
       ;;
@@ -694,33 +694,33 @@ check_segment() {
       # -g standalone — evita falsos positivos con paquetes que terminan en -g.
       # Las tres formas son el mismo install global: npm acepta -g, --global y
       # --location=global. Validar solo la corta deja las otras dos abiertas.
-      if echo "$segment" | grep -qE '\b(install|i)\b.*(\s-g(\s|$)|^-g(\s|$)|--global(\s|$)|--location=global(\s|$))'; then
+      if grep -qE '\b(install|i)\b.*(\s-g(\s|$)|^-g(\s|$)|--global(\s|$)|--location=global(\s|$))' <<<"$segment"; then
         deny "npm global install blocked. Use npx for one-shot tools."
       fi
       ;;
     pip | pip3)
-      if echo "$segment" | grep -qE '\binstall\b.*--break-system-packages'; then
+      if grep -qE '\binstall\b.*--break-system-packages' <<<"$segment"; then
         deny "pip install --break-system-packages blocked. It bypasses the venv protection. Use a venv or uv."
       fi
       ;;
     kubectl)
-      if echo "$segment" | grep -qE '^\s*kubectl\s+delete\b'; then
+      if grep -qE '^\s*kubectl\s+delete\b' <<<"$segment"; then
         deny "kubectl delete blocked. Destructive operation on the cluster."
       fi
       ;;
     helm)
-      if echo "$segment" | grep -qE '^\s*helm\s+(uninstall|delete)\b'; then
+      if grep -qE '^\s*helm\s+(uninstall|delete)\b' <<<"$segment"; then
         deny "helm uninstall/delete blocked. Destructive operation on the cluster."
       fi
       ;;
     terraform)
-      if echo "$segment" | grep -qE '\bterraform\s+destroy\b|\bterraform\s+apply\b.*-auto-approve'; then
+      if grep -qE '\bterraform\s+destroy\b|\bterraform\s+apply\b.*-auto-approve' <<<"$segment"; then
         deny "terraform destroy/apply -auto-approve blocked. Infrastructure as code requires manual review."
       fi
       ;;
     mysql | psql | sqlite3 | mongo | mongosh | redis-cli | mariadb | cockroach | sqlplus | duckdb | clickhouse-client | bq | snowsql | mysqlsh)
       # Sobre el comando original (con quotes): el DROP suele ir dentro de -e "..." o -c "..."
-      if echo "$COMMAND" | grep -qiE '\bDROP\s+(TABLE|DATABASE|SCHEMA)\b'; then
+      if grep -qiE '\bDROP\s+(TABLE|DATABASE|SCHEMA)\b' <<<"$COMMAND"; then
         deny "DROP TABLE/DATABASE blocked. Run it manually if it is intentional."
       fi
       ;;
@@ -728,7 +728,7 @@ check_segment() {
       # of= es el lado que DESTRUYE: `dd of=/dev/rdisk0` sobrescribe el disco
       # sin necesitar if=. Validar solo la entrada dejaba pasar exactamente la
       # mitad peligrosa del comando.
-      if echo "$segment" | grep -qE '\b(if|of)='; then
+      if grep -qE '\b(if|of)=' <<<"$segment"; then
         deny "dd blocked. Dangerous low-level operation."
       fi
       ;;
@@ -743,7 +743,7 @@ check_segment() {
 # same function is used for top-level input and nested -c payloads.
 analyze_canonical_command() {
   local command="$1" raw_segments raw_segment
-  if printf '%s' "$command" | grep -qE "(curl.*\\|[[:space:]]*|wget.*-O[[:space:]]*-[^|]*\\|[[:space:]]*)[\"']?(bash|sh|zsh)[\"']?"; then
+  if grep -qE "(curl.*\\|[[:space:]]*|wget.*-O[[:space:]]*-[^|]*\\|[[:space:]]*)[\"']?(bash|sh|zsh)[\"']?" <<<"$command"; then
     deny "Piping a remote script to a shell is blocked. Download it, review it, and run it separately."
   fi
   raw_segments=$(printf '%s' "$command" | awk '

@@ -38,8 +38,8 @@ debug_output=$(cd /tmp && edit_payload "$PROJECT/src/cli tool.py" | bash "$DETEC
 
 printf '%s\n' 'breakpoint()' >>"$PROJECT/src/cli tool.py"
 debug_output=$(cd /tmp && edit_payload "$PROJECT/src/cli tool.py" | bash "$DETECT_DEBUG" 2>&1)
-printf '%s' "$debug_output" | grep -Fq '[detect-debug] Debug statements in'
-printf '%s' "$debug_output" | grep -Fq 'src/cli tool.py'
+grep -Fq '[detect-debug] Debug statements in' <<<"$debug_output"
+grep -Fq 'src/cli tool.py' <<<"$debug_output"
 
 printf '%s\n' '== handoff archives never overwrite prior handoffs'
 printf '%s\n' 'old archive' >"$PROJECT/HANDOFF.md.archived"
@@ -65,6 +65,6 @@ handoff_hint=$(cd /tmp && payload handoff-existing-$$ | bash "$HANDOFF_STOP" 2>&
 [ -z "$handoff_hint" ]
 rm -f "$PROJECT/HANDOFF.md"
 handoff_hint=$(cd /tmp && payload handoff-needed-$$ | bash "$HANDOFF_STOP" 2>&1)
-printf '%s' "$handoff_hint" | grep -Fq 'Run /handoff'
+grep -Fq 'Run /handoff' <<<"$handoff_hint"
 
 printf '%s\n' 'PASS: hook edge cases for payload cwd, path safety, debug detection, and handoff archival'

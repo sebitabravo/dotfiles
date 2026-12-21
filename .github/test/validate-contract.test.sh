@@ -58,7 +58,7 @@ missing_output=$(bash "$TMP/.github/validate.sh" 2>&1)
 missing_rc=$?
 set -e
 [ "$missing_rc" -eq 2 ] || fail "missing suite returned exit $missing_rc instead of 2"
-printf '%s\n' "$missing_output" | grep -q 'VALIDATION BLOCKED: required suite is missing' ||
+grep -q 'VALIDATION BLOCKED: required suite is missing' <<<"$missing_output" ||
   fail 'missing suite did not block validation'
 
 printf 'PASS: validate.sh registers %s existing suites and has no skipped-suite green path\n' "$suite_count"
