@@ -1689,23 +1689,23 @@ fi
 #   Bloqueo     `sysadminctl -screenLock` exige `-password <password>` en
 #               claro. No se le pasa la password a un script.
 echo "=== Verificacion de seguridad (solo lectura) ==="
-if fdesetup status 2>/dev/null | grep -q "FileVault is On"; then
+if grep -q "FileVault is On" < <(fdesetup status 2>/dev/null); then
   echo "[OK] FileVault On"
 else
   echo "[WARN] FileVault apagado: activalo en Ajustes > Privacidad y seguridad" \
     "y guarda la llave de recuperacion"
 fi
-if /usr/libexec/ApplicationFirewall/socketfilterfw --getglobalstate 2>/dev/null | grep -qi enabled; then
+if grep -qi enabled < <(/usr/libexec/ApplicationFirewall/socketfilterfw --getglobalstate 2>/dev/null); then
   echo "[OK] Firewall enabled"
 else
   echo "[WARN] Firewall apagado: corre el script sin --no-sudo para encenderlo"
 fi
-if /usr/libexec/ApplicationFirewall/socketfilterfw --getstealthmode 2>/dev/null | grep -qi "stealth mode is on"; then
+if grep -qi "stealth mode is on" < <(/usr/libexec/ApplicationFirewall/socketfilterfw --getstealthmode 2>/dev/null); then
   echo "[OK] Firewall stealth mode on"
 else
   echo "[WARN] Stealth mode apagado: corre el script sin --no-sudo para encenderlo"
 fi
-if csrutil status 2>/dev/null | grep -qi "enabled"; then
+if grep -qi "enabled" < <(csrutil status 2>/dev/null); then
   echo "[OK] SIP enabled"
 else
   echo "[WARN] SIP disabled — solo se reactiva desde Recovery OS"
@@ -1715,18 +1715,18 @@ fi
 # vuelve inviable el rootkit clasico que reemplaza binarios del sistema. Va
 # junto a SIP y Gatekeeper porque son la misma familia de control; sin esta
 # linea el sello era lo unico de los tres que nadie miraba.
-if csrutil authenticated-root status 2>/dev/null | grep -qi "enabled"; then
+if grep -qi "enabled" < <(csrutil authenticated-root status 2>/dev/null); then
   echo "[OK] Sealed System Volume (authenticated-root) enabled"
 else
   echo "[WARN] Sealed System Volume desactivado — el volumen de sistema ya no" \
     "esta sellado. Solo se re-arma desde Recovery OS."
 fi
-if spctl --status 2>/dev/null | grep -qi "assessments enabled"; then
+if grep -qi "assessments enabled" < <(spctl --status 2>/dev/null); then
   echo "[OK] Gatekeeper enabled"
 else
   echo "[WARN] Gatekeeper apagado — desde Sequoia solo se re-arma en Ajustes"
 fi
-if sysadminctl -screenLock status 2>&1 | grep -qi "immediate"; then
+if grep -qi "immediate" < <(sysadminctl -screenLock status 2>&1); then
   echo "[OK] Bloqueo de pantalla inmediato"
 else
   echo "[WARN] Bloqueo de pantalla: revisar en Ajustes > Pantalla bloqueada"
@@ -1757,7 +1757,7 @@ if [ ! -e /Library/Preferences/com.apple.screensharing.plist ] &&
   [ ! -e /Library/Preferences/com.apple.AppleEvents.plist ]; then
   echo "[OK] Screen Sharing / Remote Management / Remote Apple Events sin rastros de habilitacion"
 fi
-if cupsctl 2>/dev/null | grep -q "_share_printers=0"; then
+if grep -q "_share_printers=0" < <(cupsctl 2>/dev/null); then
   echo "[OK] Printer sharing apagado"
 else
   echo "[WARN] Printer sharing: revisar en Ajustes > General > Compartir"
@@ -1765,7 +1765,7 @@ fi
 # Internet Sharing (CIS Tahoe 2.3.3.7). Sin el dominio, el NAT nunca se
 # habilito. Encenderlo convierte la Mac en router y expone su stack de red al
 # lado no confiable, asi que vale auditarlo aunque casi nunca este puesto.
-if defaults read /Library/Preferences/SystemConfiguration/com.apple.nat NAT 2>/dev/null | grep -q "Enabled = 1"; then
+if grep -q "Enabled = 1" < <(defaults read /Library/Preferences/SystemConfiguration/com.apple.nat NAT 2>/dev/null); then
   echo "[WARN] Internet Sharing activo: apagar en Ajustes > General > Compartir"
 else
   echo "[OK] Internet Sharing apagado"
@@ -1821,7 +1821,7 @@ unset _SMB_SHARES
 # El patron va anclado a inicio de linea: `Name` cubre destinos USB y `URL` los
 # de red (AFP/SMB). Sin anclar, cualquier mensaje de error que mencione esas
 # palabras daria un falso [OK] y el aviso desapareceria justo cuando importa.
-if tmutil destinationinfo 2>/dev/null | grep -qiE "^[[:space:]]*(Name|URL)[[:space:]]*:"; then
+if grep -qiE "^[[:space:]]*(Name|URL)[[:space:]]*:" < <(tmutil destinationinfo 2>/dev/null); then
   echo "[OK] Time Machine con destino configurado"
   # Frescura del ultimo backup: el path termina en YYYY-MM-DD-HHMMSS.
   _TM_LATEST="$(tmutil latestbackup 2>/dev/null | tail -n 1)"
@@ -1846,7 +1846,7 @@ if tmutil destinationinfo 2>/dev/null | grep -qiE "^[[:space:]]*(Name|URL)[[:spa
   _TM_ENC="$(tmutil destinationinfo 2>/dev/null | grep -i "encrypt" || true)"
   if [ -z "$_TM_ENC" ]; then
     echo "[--] TM cifrado: tmutil no lo expone para este destino, revisar en Ajustes > General > Time Machine"
-  elif printf '%s' "$_TM_ENC" | grep -qi "yes"; then
+  elif grep -qi "yes" <<<"$_TM_ENC"; then
     echo "[OK] Destino Time Machine cifrado"
   else
     echo "[WARN] Destino Time Machine sin cifrar ($_TM_ENC)"
@@ -1899,8 +1899,7 @@ unset WW_DIRS
 # llevaba puesto el Tier 3 completo y los killall finales, en silencio, y
 # ademas volvia inalcanzable la rama [-] de mas abajo que existe precisamente
 # para ese caso.
-FREE_PCT="$(diskutil apfs list 2>/dev/null |
-  grep -m1 "Capacity Not Allocated" |
+FREE_PCT="$(grep -m1 "Capacity Not Allocated" < <(diskutil apfs list 2>/dev/null) |
   grep -oE '[0-9]+\.?[0-9]*% free' |
   grep -oE '^[0-9]+' || true)"
 if [ -z "$FREE_PCT" ]; then
@@ -2009,7 +2008,7 @@ for p in "${DEV_EXCLUDE_PATHS[@]}"; do
     echo "[SKIP] Time Machine excluye $p (--no-sudo)"
   elif [ "$DRY_RUN" -eq 1 ]; then
     echo "[DRY] sudo tmutil addexclusion -p $p (agrupado en una sola sesion sudo)"
-  elif tmutil isexcluded "$p" 2>/dev/null | grep -q "\[Excluded\]"; then
+  elif grep -q "\[Excluded\]" < <(tmutil isexcluded "$p" 2>/dev/null); then
     echo "[SKIP] Time Machine ya excluye $p"
   else
     TM_PENDING+=("$p")

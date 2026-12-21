@@ -59,7 +59,7 @@ for pattern in "${BLOCK_PATTERNS[@]}"; do
   # El '--' es obligatorio: el patron de clave privada empieza con '-----' y sin
   # el separador grep lo parsea como flags y falla con exit 2 (que se lee como
   # "no matcheo"). La deteccion de claves privadas nunca disparo por esto.
-  if echo "$PROMPT" | grep -qE -- "$pattern" 2>/dev/null; then
+  if grep -qE -- "$pattern" 2>/dev/null <<<"$PROMPT"; then
     blocked=$((blocked + 1))
   fi
 done
@@ -68,7 +68,7 @@ for pattern in "${WARN_PATTERNS[@]}"; do
   # El '--' es obligatorio: el patron de clave privada empieza con '-----' y sin
   # el separador grep lo parsea como flags y falla con exit 2 (que se lee como
   # "no matcheo"). La deteccion de claves privadas nunca disparo por esto.
-  if echo "$PROMPT" | grep -qE -- "$pattern" 2>/dev/null; then
+  if grep -qE -- "$pattern" 2>/dev/null <<<"$PROMPT"; then
     warned=$((warned + 1))
   fi
 done

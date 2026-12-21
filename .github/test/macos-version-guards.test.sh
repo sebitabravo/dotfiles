@@ -47,13 +47,13 @@ assert_branch() {
   local output
   output="$(run_with_version "$version")"
 
-  if printf '%s' "$output" | grep -q 'springboard-show-duration'; then
+  if grep -q 'springboard-show-duration' <<<"$output"; then
     local got_springboard=written
   else
     local got_springboard=skipped
   fi
 
-  if printf '%s' "$output" | grep -q 'reduceTransparency'; then
+  if grep -q 'reduceTransparency' <<<"$output"; then
     local got_transparency=written
   else
     local got_transparency=skipped
@@ -89,7 +89,7 @@ assert_branch 27.2.1 skipped written
 assert_menu_icons() {
   local version="$1" expected="$2" output got=skipped
   output="$(run_with_version "$version")"
-  if printf '%s' "$output" | grep -q 'NSMenuEnableActionImages'; then
+  if grep -q 'NSMenuEnableActionImages' <<<"$output"; then
     got=written
   fi
   if [ "$got" != "$expected" ]; then
@@ -114,7 +114,7 @@ full_output="$(env HOME="$HOME_FIX" PATH="$BIN:/usr/bin:/bin:/usr/sbin:/sbin" \
 for key in 'defaults write com.apple.loginwindow SHOWFULLNAME' \
   'defaults write com.apple.SoftwareUpdate' \
   'defaults write com.apple.commerce'; do
-  if printf '%s' "$full_output" | grep -Fq "$key"; then
+  if grep -Fq "$key" <<<"$full_output"; then
     printf 'FAIL: system-domain key written to the user domain: %s\n' "$key" >&2
     FAILURES=$((FAILURES + 1))
   fi

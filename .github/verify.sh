@@ -36,31 +36,31 @@ fi
 
 echo "--- Tier 2: controles de seguridad (solo lectura) ---"
 
-if fdesetup status 2>/dev/null | grep -q "FileVault is On"; then
+if grep -q "FileVault is On" < <(fdesetup status 2>/dev/null); then
   ok "FileVault On"
 else
   warn "FileVault: revisar con 'sudo fdesetup enable'"
 fi
 
-if /usr/libexec/ApplicationFirewall/socketfilterfw --getglobalstate 2>/dev/null | grep -qi enabled; then
+if grep -qi enabled < <(/usr/libexec/ApplicationFirewall/socketfilterfw --getglobalstate 2>/dev/null); then
   ok "Firewall enabled"
 else
   warn "Firewall apagado"
 fi
 
-if /usr/libexec/ApplicationFirewall/socketfilterfw --getstealthmode 2>/dev/null | grep -qi "stealth mode is on"; then
+if grep -qi "stealth mode is on" < <(/usr/libexec/ApplicationFirewall/socketfilterfw --getstealthmode 2>/dev/null); then
   ok "Firewall stealth mode on"
 else
   warn "Stealth mode apagado"
 fi
 
-if csrutil status 2>/dev/null | grep -qi "enabled"; then
+if grep -qi "enabled" < <(csrutil status 2>/dev/null); then
   ok "SIP enabled"
 else
   warn "SIP disabled (decision tuya, no la toca ningun script de este repo)"
 fi
 
-if spctl --status 2>/dev/null | grep -qi "assessments enabled"; then
+if grep -qi "assessments enabled" < <(spctl --status 2>/dev/null); then
   ok "Gatekeeper enabled"
 else
   warn "Gatekeeper: revisar con 'spctl --status'"
@@ -78,32 +78,32 @@ else
   warn "/Volumes oculto: sudo chflags nohidden /Volumes"
 fi
 
-if DevToolsSecurity -status 2>/dev/null | grep -qi "enabled"; then
+if grep -qi "enabled" < <(DevToolsSecurity -status 2>/dev/null); then
   ok "Developer mode (DevToolsSecurity) habilitado"
 else
   warn "Developer mode deshabilitado: sudo DevToolsSecurity -enable"
 fi
 
-if pmset -g custom 2>/dev/null | grep -Eq "powernap[[:space:]]+1"; then
+if grep -Eq "powernap[[:space:]]+1" < <(pmset -g custom 2>/dev/null); then
   warn "Power Nap activo: sudo pmset -a powernap 0"
 else
   ok "Power Nap desactivado"
 fi
 
-if pmset -g custom 2>/dev/null | awk '/Battery Power/,/AC Power/' | grep -Eq "womp[[:space:]]+0"; then
+if grep -Eq "womp[[:space:]]+0" < <(pmset -g custom 2>/dev/null | awk '/Battery Power/,/AC Power/'); then
   ok "Wake for network access desactivado en bateria (womp=0)"
 else
   warn "Wake for network access activo en bateria: sudo pmset -b womp 0"
 fi
 
-if pmset -g custom 2>/dev/null | awk '/AC Power/,0' | grep -Eq "womp[[:space:]]+1"; then
+if grep -Eq "womp[[:space:]]+1" < <(pmset -g custom 2>/dev/null | awk '/AC Power/,0'); then
   ok "Wake for network access activado en AC (womp=1, lock/erase remoto)"
 else
   warn "Wake for network access apagado en AC: sudo pmset -c womp 1"
 fi
 
-if pmset -g cap 2>/dev/null | grep -qi proximitywake; then
-  if pmset -g custom 2>/dev/null | grep -Eq "proximitywake[[:space:]]+1"; then
+if grep -qi proximitywake < <(pmset -g cap 2>/dev/null); then
+  if grep -Eq "proximitywake[[:space:]]+1" < <(pmset -g custom 2>/dev/null); then
     ok "Wake by proximity activado"
   else
     warn "Wake by proximity desactivado: sudo pmset -a proximitywake 1"
@@ -120,8 +120,8 @@ fi
 # screensaver: sudo pmset -a autorestart 1 devuelve exito pero no hace nada
 # verificable. No se reporta como drift: pedirte "corre este comando" cuando
 # la evidencia dice que no cambia nada seria mentir.
-if pmset -g cap 2>/dev/null | grep -qi autorestart; then
-  if pmset -g 2>/dev/null | grep -Eq "^[[:space:]]*autorestart[[:space:]]+1$"; then
+if grep -qi autorestart < <(pmset -g cap 2>/dev/null); then
+  if grep -Eq "^[[:space:]]*autorestart[[:space:]]+1$" < <(pmset -g 2>/dev/null); then
     ok "Auto-restart en freeze/corte de luz configurado"
   else
     warn "Auto-restart sin configurar: sudo pmset -a autorestart 1"
@@ -142,22 +142,22 @@ fi
 
 echo "--- Verificaciones que piden sudo (se salta si no se puede) ---"
 if sudo -n true 2>/dev/null; then
-  if sudo sysadminctl -secureTokenStatus "$(id -un)" 2>&1 | grep -qi "ENABLED"; then
+  if grep -qi "ENABLED" < <(sudo sysadminctl -secureTokenStatus "$(id -un)" 2>&1); then
     ok "Secure Token enabled"
   else
     warn "Secure Token: revisar con 'sysadminctl -secureTokenStatus'"
   fi
-  if sysadminctl -screenLock status 2>&1 | grep -qi "immediate"; then
+  if grep -qi "immediate" < <(sysadminctl -screenLock status 2>&1); then
     ok "Bloqueo de pantalla inmediato"
   else
     warn "Bloqueo de pantalla: revisar en Ajustes > Pantalla bloqueada"
   fi
-  if sudo defaults read /Library/Preferences/com.apple.loginwindow AdminHostInfo 2>/dev/null | grep -qx "HostName"; then
+  if grep -qx "HostName" < <(sudo defaults read /Library/Preferences/com.apple.loginwindow AdminHostInfo 2>/dev/null); then
     ok "Login Window muestra HostName"
   else
     warn "Login Window sin HostName: sudo defaults write /Library/Preferences/com.apple.loginwindow AdminHostInfo HostName"
   fi
-  if sudo systemsetup -getremotelogin 2>/dev/null | grep -qi "Off"; then
+  if grep -qi "Off" < <(sudo systemsetup -getremotelogin 2>/dev/null); then
     ok "SSH remoto apagado"
   else
     warn "SSH remoto prendido (puede ser intencional si lo usas para desarrollo)"
@@ -168,7 +168,7 @@ fi
 
 echo "--- Tier 1: keys de usuario de mayor impacto ---"
 
-if defaults read com.apple.AdLib allowIdentifierForAdvertising 2>/dev/null | grep -q "^0$"; then
+if grep -q "^0$" < <(defaults read com.apple.AdLib allowIdentifierForAdvertising 2>/dev/null); then
   ok "IDFA desactivado"
 else
   warn "IDFA activo: defaults write com.apple.AdLib allowIdentifierForAdvertising -int 0"
@@ -180,7 +180,7 @@ else
   ok "App Nap en default de Apple (key ausente)"
 fi
 
-if defaults read com.apple.dock autohide 2>/dev/null | grep -q "^1$"; then
+if grep -q "^1$" < <(defaults read com.apple.dock autohide 2>/dev/null); then
   ok "Dock auto-hide activo"
 else
   skip "Dock auto-hide no activo (preferencia, no defecto)"
@@ -209,7 +209,7 @@ for p in "${DEV_EXCLUDE_PATHS[@]}"; do
     0) ok "Spotlight: 0 archivos nuevos indexados en $p (últimos 2 días)" ;;
     *) warn "Spotlight sigue indexando $p ($_recent nuevos en 2 días): agregar en Privacidad de búsqueda" ;;
   esac
-  if tmutil isexcluded "$p" 2>/dev/null | grep -q "\[Excluded\]"; then
+  if grep -q "\[Excluded\]" < <(tmutil isexcluded "$p" 2>/dev/null); then
     ok "Time Machine excluye $p"
   else
     warn "Time Machine no excluye $p"

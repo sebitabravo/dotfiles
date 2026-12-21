@@ -79,7 +79,7 @@ set -e
 assert_equal "$FILE_HOME/.zprofile" "$TMP/expected-zprofile"
 file_backup_count="$(find "$FILE_HOME" -maxdepth 1 -name '.zprofile.backup.*' -type f -print | wc -l | tr -d ' ')"
 [ "$file_backup_count" -eq 0 ] || fail 'failed file copy left a backup behind'
-if find "$FILE_HOME" -name '.dotfiles-file-stage.*' -print -quit | grep -q .; then
+if grep -q . < <(find "$FILE_HOME" -name '.dotfiles-file-stage.*' -print -quit); then
   fail 'failed file copy left a temporary staging file'
 fi
 
