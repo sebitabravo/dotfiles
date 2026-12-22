@@ -106,10 +106,15 @@ tool_dry_output="$TMP_HOME/tool-dry.log"
 [ ! -s "$TOOL_DRY_LOG" ] || fail 'dry-run invoked a network or clone command'
 assert_not_exists "$TOOL_DRY_HOME/.zshrc"
 assert_not_exists "$TOOL_DRY_HOME/.oh-my-zsh"
-grep -qF 'https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/tools/install.sh' "$tool_dry_output" || fail 'Oh My Zsh plan missing'
+grep -qF 'https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/76ac9fcddc4e93c15dc778b4c6234755ad714e5a/tools/install.sh' "$tool_dry_output" || fail 'Oh My Zsh plan missing'
 grep -qF 'https://github.com/romkatv/powerlevel10k.git' "$tool_dry_output" || fail 'Powerlevel10k plan missing'
+# Una rama móvil cambia el contenido y rompe el checksum: todo instalador en GitHub apunta a un commit.
+if grep -qvE 'githubusercontent\.com/[^/]+/[^/]+/[0-9a-f]{40}/' \
+  < <(grep 'raw.githubusercontent.com' .github/install/remote-installers.sha256); then
+  fail 'a GitHub installer is not pinned to a commit'
+fi
 grep -qF 'https://antigravity.google/cli/install.sh' "$tool_dry_output" || fail 'Antigravity plan missing'
-grep -qF 'https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh' "$tool_dry_output" || fail 'Homebrew plan missing'
+grep -qF 'https://raw.githubusercontent.com/Homebrew/install/525cea89e317348cda72711932734eb30613b559/install.sh' "$tool_dry_output" || fail 'Homebrew plan missing'
 grep -qF 'code --install-extension' "$tool_dry_output" || fail 'VS Code extensions plan missing'
 grep -qF 'SKIP   macOS defaults' "$tool_dry_output" || fail 'dry-run did not skip macOS defaults'
 grep -qF 'xcode-select --install' "$tool_dry_output" || fail 'Xcode Command Line Tools plan missing'

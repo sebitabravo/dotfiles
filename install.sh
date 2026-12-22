@@ -90,14 +90,14 @@ REMOTE_INSTALLER_LABELS=(
   'GitHub Copilot CLI'
 )
 REMOTE_INSTALLER_URLS=(
-  'https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh'
-  'https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/tools/install.sh'
-  'https://raw.githubusercontent.com/colbymchenry/codegraph/main/install.sh'
-  'https://opencode.ai/install'
-  'https://chatgpt.com/codex/install.sh'
+  'https://raw.githubusercontent.com/Homebrew/install/525cea89e317348cda72711932734eb30613b559/install.sh'
+  'https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/76ac9fcddc4e93c15dc778b4c6234755ad714e5a/tools/install.sh'
+  'https://raw.githubusercontent.com/colbymchenry/codegraph/31a58070c8d22a478588eaba242102f8ee1dae34/install.sh'
+  'https://raw.githubusercontent.com/anomalyco/opencode/4018c863e3b4b9857fe9378ae54e406a5cf5ab48/install'
+  'https://raw.githubusercontent.com/openai/codex/adee0b04fa27a8ba5d2e3612b900363cffe72930/scripts/install/install.sh'
   'https://antigravity.google/cli/install.sh'
   'https://claude.ai/install.sh'
-  'https://gh.io/copilot-install'
+  'https://raw.githubusercontent.com/github/copilot-cli/752496d8c1e5db3ff9e7ff2dc460edc3e86d38c2/install.sh'
 )
 # Set only while a verified remote installer is present. The trap removes this
 # exact mktemp path and never recursively removes a caller-controlled directory.
